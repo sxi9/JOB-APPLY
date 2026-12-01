@@ -69,6 +69,10 @@ class WhatsAppNotifier:
         to = str(to or "").strip()
         if not to or not text:
             return False
+        if not is_group_target(to):
+            # Hard stop: nothing is sent to a person's number. Only group chats (jid ending in @g.us) go out.
+            log.warning("direct message blocked: only groups may receive messages", to=mask_target(to))
+            return False
         try:
             resp = self.client.post(f"{self.base_url}/send", json={"to": to, "text": text}, headers=self._headers)
         except httpx.HTTPError as exc:
@@ -225,6 +229,11 @@ def alert_target_map(user: User) -> list[tuple[str, str]]:
 def alert_targets(user: User) -> list[str]:
     """Direct targets for this user's alerts from their preferences: the number, the group jid or both."""
     return [address for _kind, address in alert_target_map(user)]
+
+
+def is_group_target(target: str) -> bool:
+    """True only for a WhatsApp group jid. Direct messages to people are blocked everywhere."""
+    return str(target or "").strip().endswith("@g.us")
 
 
 def send_to(target: str, text: str) -> bool:
